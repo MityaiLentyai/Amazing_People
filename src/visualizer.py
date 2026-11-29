@@ -1,3 +1,5 @@
+"""MiniLibX maze visualizer, animation controller, and keyboard handler."""
+
 import sys
 import time
 from collections.abc import Callable
@@ -12,19 +14,29 @@ from src.file_output import parse_output
 
 
 class MlxApi(Protocol):
-    def mlx_init(self) -> Any: ...
+    """Protocol describing the MiniLibX wrapper API used by the renderer."""
+
+    def mlx_init(self) -> Any:
+        """Initialize the MiniLibX backend and return a context pointer."""
+        ...
 
     def mlx_new_window(
         self, mlx_ptr: Any, width: int, height: int, title: str, /
-    ) -> Any: ...
+    ) -> Any:
+        """Create a new display window with the given dimensions and title."""
+        ...
 
     def mlx_new_image(
         self, mlx_ptr: Any, width: int, height: int, /
-    ) -> Any: ...
+    ) -> Any:
+        """Create an off-screen image buffer of the given dimensions."""
+        ...
 
     def mlx_get_data_addr(
         self, image: Any, /
-    ) -> tuple[memoryview, int, int, int]: ...
+    ) -> tuple[memoryview, int, int, int]:
+        """Return image pixel buffer, bits-per-pixel, stride, and endian."""
+        ...
 
     def mlx_put_image_to_window(
         self,
@@ -34,7 +46,9 @@ class MlxApi(Protocol):
         x: int,
         y: int,
         /,
-    ) -> Any: ...
+    ) -> Any:
+        """Blit an off-screen image to the window at ``(x, y)``."""
+        ...
 
     def mlx_string_put(
         self,
@@ -45,7 +59,9 @@ class MlxApi(Protocol):
         color: int,
         string: str,
         /,
-    ) -> Any: ...
+    ) -> Any:
+        """Draw text onto the window at ``(x, y)`` with the given color."""
+        ...
 
     def mlx_key_hook(
         self,
@@ -53,7 +69,9 @@ class MlxApi(Protocol):
         callback: Callable[..., Any] | None,
         param: Any,
         /,
-    ) -> Any: ...
+    ) -> Any:
+        """Register a keyboard event callback for the window."""
+        ...
 
     def mlx_mouse_hook(
         self,
@@ -61,7 +79,9 @@ class MlxApi(Protocol):
         callback: Callable[..., Any] | None,
         param: Any,
         /,
-    ) -> Any: ...
+    ) -> Any:
+        """Register a mouse event callback for the window."""
+        ...
 
     def mlx_expose_hook(
         self,
@@ -69,7 +89,9 @@ class MlxApi(Protocol):
         callback: Callable[..., Any] | None,
         param: Any,
         /,
-    ) -> Any: ...
+    ) -> Any:
+        """Register an expose/redraw callback for the window."""
+        ...
 
     def mlx_hook(
         self,
@@ -79,9 +101,13 @@ class MlxApi(Protocol):
         callback: Callable[..., Any] | None,
         param: Any,
         /,
-    ) -> Any: ...
+    ) -> Any:
+        """Register a raw X11 event callback on the window."""
+        ...
 
-    def mlx_loop(self, mlx_ptr: Any, /) -> Any: ...
+    def mlx_loop(self, mlx_ptr: Any, /) -> Any:
+        """Start the blocking MiniLibX event loop."""
+        ...
 
     def mlx_loop_hook(
         self,
@@ -89,22 +115,34 @@ class MlxApi(Protocol):
         callback: Callable[..., Any] | None,
         param: Any,
         /,
-    ) -> Any: ...
+    ) -> Any:
+        """Register a periodic callback executed during the event loop."""
+        ...
 
-    def mlx_loop_exit(self, mlx_ptr: Any, /) -> Any: ...
+    def mlx_loop_exit(self, mlx_ptr: Any, /) -> Any:
+        """Request termination of the active MiniLibX event loop."""
+        ...
 
     def mlx_destroy_image(
         self, mlx_ptr: Any, image: Any, /
-    ) -> Any: ...
+    ) -> Any:
+        """Destroy an allocated MiniLibX image."""
+        ...
 
     def mlx_destroy_window(
         self, mlx_ptr: Any, win_ptr: Any, /
-    ) -> Any: ...
+    ) -> Any:
+        """Destroy an opened MiniLibX window."""
+        ...
 
-    def mlx_release(self, mlx_ptr: Any, /) -> Any: ...
+    def mlx_release(self, mlx_ptr: Any, /) -> Any:
+        """Release the MiniLibX context resources."""
+        ...
 
 
 class MazeRenderer:
+    """Render a maze, replay generation animation, and handle key controls."""
+
     background_color = 0xFF09090B
     reserved_color = 0xFF3A1C52
     path_color = 0xFFE879F9
@@ -120,6 +158,7 @@ class MazeRenderer:
         *,
         mlx: MlxApi | None = None,
     ) -> "MazeRenderer":
+        """Construct a renderer bound to a ``MazeGenerator`` instance."""
         return cls(
             maze.grid,
             maze.path,
@@ -137,9 +176,11 @@ class MazeRenderer:
         maze: MazeGenerator,
         output_file: str | None,
     ) -> Callable[[str], tuple[Grid, list[Point], list[tuple[Point, Point]]]]:
+        """Build a callback that switches algorithm and regenerates."""
         def switch_algorithm(
             algorithm: str,
         ) -> tuple[Grid, list[Point], list[tuple[Point, Point]]]:
+            """Switch the generator algorithm, regenerate, and save output."""
             normalized = algorithm.lower()
             if normalized not in ALGORITHMS:
                 raise ValueError(
@@ -163,8 +204,10 @@ class MazeRenderer:
         maze: MazeGenerator,
         output_file: str | None,
     ) -> Callable[[], tuple[Grid, list[Point], list[tuple[Point, Point]]]]:
+        """Build a callback that generates a new maze and updates output."""
         def regenerate() -> tuple[Grid, list[Point],
                                   list[tuple[Point, Point]]]:
+            """Regenerate the maze with a fresh seed and save its output."""
             grid = maze.regenerate()
             path = maze.path
             if path is None:
@@ -176,6 +219,25 @@ class MazeRenderer:
             return grid, path, maze.generation_steps
 
         return regenerate
+
+    @staticmethod
+    def _ensure_display_available() -> None:
+        """Validate that an X11 display is reachable before ``mlx_init``."""
+        if not os.environ.get("DISPLAY"):
+            raise RuntimeError(
+                "MiniLibX could not connect to a display: DISPLAY is not set"
+            )
+        try:
+            x11 = ctypes.CDLL("libX11.so.6")
+        except OSError:
+            return
+        x11.XOpenDisplay.argtypes = [ctypes.c_char_p]
+        x11.XOpenDisplay.restype = ctypes.c_void_p
+        x11.XCloseDisplay.argtypes = [ctypes.c_void_p]
+        display = x11.XOpenDisplay(None)
+        if not display:
+            raise RuntimeError("MiniLibX could not connect to a display")
+        x11.XCloseDisplay(display)
 
     def __init__(
         self,
@@ -192,6 +254,7 @@ class MazeRenderer:
         ] | None = None,
         mlx: MlxApi | None = None,
     ):
+        """Initialize MiniLibX window, image buffer, and display state."""
         self.grid = grid
         self.path = path or []
         self.regenerate = regenerate
@@ -203,6 +266,9 @@ class MazeRenderer:
         self.controls_gap = 12
         self.footer_height = 112
         self._set_generation(grid, self.path, generation_steps)
+
+        if mlx is None and os.name != "nt":
+            self._ensure_display_available()
 
         self.mlx = mlx if mlx is not None else Mlx()
         self.mlx_ptr = self.mlx.mlx_init()
@@ -291,13 +357,16 @@ class MazeRenderer:
 
     @property
     def wall_color(self) -> int:
+        """Return the currently selected wall color."""
         return self.wall_colors[self.wall_color_index]
 
     @property
     def animation_complete(self) -> bool:
+        """Return whether all generation animation steps have replayed."""
         return self.animation_index >= len(self.generation_steps)
 
     def _create_animation_grid(self, grid: Grid) -> Grid:
+        """Create a closed grid with the same reserved cells for replay."""
         visible_grid = Grid(
             grid.width, grid.height, grid.start, grid.end, grid.perfect
         )
@@ -310,6 +379,7 @@ class MazeRenderer:
         path: list[Point],
         generation_steps: list[tuple[Point, Point]] | None,
     ) -> None:
+        """Reset grid, path, and animation replay state."""
         self.grid = grid
         self.path = path
         self.generation_steps = list(generation_steps or [])
@@ -324,10 +394,13 @@ class MazeRenderer:
             self.display_grid = self._create_animation_grid(grid)
 
     def _enable_fixed_window_size(self) -> None:
+        """Lock X11 window manager size hints to prevent resizing."""
         if os.name == "nt":
             return
         try:
             class MlxWin(ctypes.Structure):
+                """Mirror of MiniLibX internal window struct layout."""
+
                 _fields_ = [
                     ("next", ctypes.c_void_p),
                     ("active", ctypes.c_int),
@@ -338,6 +411,8 @@ class MazeRenderer:
                 ]
 
             class XcbWin(ctypes.Structure):
+                """Mirror of MiniLibX XCB window backend struct layout."""
+
                 _fields_ = [
                     ("xcb", ctypes.c_void_p),
                     ("win_id", ctypes.c_uint),
@@ -358,7 +433,10 @@ class MazeRenderer:
                 return
 
             x11 = ctypes.CDLL("libX11.so.6")
+            x11.XOpenDisplay.argtypes = [ctypes.c_char_p]
             x11.XOpenDisplay.restype = ctypes.c_void_p
+            x11.XFlush.argtypes = [ctypes.c_void_p]
+            x11.XCloseDisplay.argtypes = [ctypes.c_void_p]
             display = x11.XOpenDisplay(None)
             if not display:
                 return
@@ -478,6 +556,7 @@ class MazeRenderer:
             return
 
     def _draw_footer(self) -> None:
+        """Fill the footer background area in the image buffer."""
         self._fill_rectangle(
             0,
             self.control_y,
@@ -487,6 +566,7 @@ class MazeRenderer:
         )
 
     def _draw_footer_text(self) -> None:
+        """Render the status bar and keyboard shortcut legend."""
         algorithm_label = self.algorithm.upper()
         path_label = "ON" if self.show_path else "OFF"
         status = f"ALGORITHM  {algorithm_label}     PATH  {path_label}"
@@ -536,6 +616,7 @@ class MazeRenderer:
         )
 
     def _pixel_bytes(self, color: int) -> bytes:
+        """Encode an ARGB integer into target image buffer byte order."""
         alpha = (color >> 24) & 0xFF
         red = (color >> 16) & 0xFF
         green = (color >> 8) & 0xFF
@@ -547,6 +628,7 @@ class MazeRenderer:
     def _fill_rectangle(
         self, x0: int, y0: int, x1: int, y1: int, color: int
     ) -> None:
+        """Fill a clipped rectangle in the off-screen image buffer."""
         x0 = max(0, x0)
         y0 = max(0, y0)
         x1 = min(self.window_width, x1)
@@ -561,6 +643,7 @@ class MazeRenderer:
             self.data[offset:offset + len(row)] = row
 
     def _fill_background(self) -> None:
+        """Clear the off-screen image buffer with the background color."""
         pixel = self._pixel_bytes(self.background_color)
         row = pixel * self.window_width
         for y in range(self.window_height):
@@ -568,6 +651,7 @@ class MazeRenderer:
             self.data[offset:offset + len(row)] = row
 
     def _draw_path(self) -> None:
+        """Draw the shortest path overlay once animation finishes."""
         if (
             not self.show_path
             or not self.path
@@ -593,6 +677,7 @@ class MazeRenderer:
             )
 
     def _draw_marker(self, point: Point, color: int) -> None:
+        """Draw a circular marker centered in ``point``."""
         center_x = self.margin + point.x * self.cell_size + self.cell_size // 2
         center_y = self.margin + point.y * self.cell_size + self.cell_size // 2
         radius = max(1, self.cell_size // 4)
@@ -608,10 +693,12 @@ class MazeRenderer:
 
     def draw_horizontal(self, x1: int, x2: int, y: int,
                         color: int) -> None:
+        """Draw a 1-pixel horizontal line from ``x1`` to ``x2`` at ``y``."""
         self._fill_rectangle(x1, y, x2 + 1, y + 1, color)
 
     def draw_vertical(self, x: int, y1: int, y2: int,
                       color: int) -> None:
+        """Draw a 1-pixel vertical line from ``y1`` to ``y2`` at ``x``."""
         self._fill_rectangle(x, y1, x + 1, y2 + 1, color)
 
     def draw_maze(self) -> None:
@@ -703,10 +790,12 @@ class MazeRenderer:
                              self.background_color)
 
     def toggle_path(self) -> None:
+        """Toggle shortest-path visibility and redraw the maze."""
         self.show_path = not self.show_path
         self.draw_maze()
 
     def generate_new_maze(self) -> None:
+        """Regenerate a maze using the registered callback and redraw."""
         if self.regenerate is None:
             return
         try:
@@ -717,6 +806,7 @@ class MazeRenderer:
             print(f"Could not regenerate maze: {error}", file=sys.stderr)
 
     def select_algorithm(self, algorithm: str) -> None:
+        """Switch to ``algorithm``, regenerate the maze, and redraw."""
         if self.algorithm_switch is None:
             return
         normalized = algorithm.lower()
@@ -740,9 +830,11 @@ class MazeRenderer:
         _y: int,
         _param: Any = None,
     ) -> None:
+        """Ignore mouse events (controls are keyboard-driven)."""
         return
 
     def advance_animation(self, force: bool = False) -> bool:
+        """Advance generation replay by one frame and return whether drawn."""
         if self.animation_complete:
             return False
         now = time.monotonic()
@@ -770,6 +862,7 @@ class MazeRenderer:
         return True
 
     def animation_tick(self, _param: Any = None) -> int:
+        """MiniLibX loop hook that drives generation replay frames."""
         self.advance_animation()
         return 0
 
@@ -778,6 +871,7 @@ class MazeRenderer:
         key: int | str,
         _param: Any = None,
     ) -> None:
+        """Handle keyboard shortcuts for path, colors, regen, and exit."""
         if isinstance(key, str):
             key_name = key.lower()
         elif key in (27, 65307):
@@ -813,15 +907,18 @@ class MazeRenderer:
             self.select_algorithm(next_algorithm)
 
     def close_window(self, _param: Any = None) -> None:
+        """Exit the MiniLibX loop to close the window."""
         self.mlx.mlx_loop_exit(self.mlx_ptr)
 
     def handle_expose(self, _param: Any = None) -> None:
+        """Repaint the window buffer when an expose event fires."""
         if self._buffer_ready:
             self._present_image()
         else:
             self.draw_maze()
 
     def _cleanup(self, suppress_errors: bool = False) -> None:
+        """Destroy image, window, and MiniLibX context safely."""
         first_error = None
         if self.image is not None:
             try:
@@ -856,6 +953,7 @@ class MazeRenderer:
             raise first_error
 
     def run(self) -> None:
+        """Register hooks and run the MiniLibX event loop until exit."""
         try:
             self.draw_maze()
             self.mlx.mlx_key_hook(self.win_ptr, self.handle_key, None)

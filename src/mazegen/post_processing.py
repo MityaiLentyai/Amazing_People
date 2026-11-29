@@ -68,6 +68,7 @@ class PostProcessor:
         rng: random.Random,
         open_passage: Callable[[Point, Point], bool],
     ) -> None:
+        """Initialize post-processor with grid, RNG, and passage opener."""
         self.grid = grid
         self.rng = rng
         self.open_passage = open_passage
@@ -87,15 +88,37 @@ class PostProcessor:
 
     def remove_dead_ends(self) -> None:
         """Open an alternative wall from each simple dead-end."""
-        for point in self.grid.iter_playable_cells():
+        dead_ends = [
+            (
+                len(self.grid.get_closed_playable_neighbors(point)),
+                self.rng.random(),
+                point,
+            )
+            for point in self.grid.iter_playable_cells()
+            if self.count_open_neighbors(point) == 1
+            and self.grid.get_closed_playable_neighbors(point)
+        ]
+        dead_ends.sort(key=lambda item: (item[0], item[1]))
+
+        for _, _, point in dead_ends:
             if self.count_open_neighbors(point) != 1:
                 continue
             possibilities = self.grid.get_closed_playable_neighbors(point)
-            if possibilities:
-                self.rng.shuffle(possibilities)
-                for neighbor in possibilities:
-                    if self.open_passage(point, neighbor):
-                        break
+            dead_end_neighbors = [
+                neighbor
+                for neighbor in possibilities
+                if self.count_open_neighbors(neighbor) == 1
+            ]
+            other_neighbors = [
+                neighbor
+                for neighbor in possibilities
+                if self.count_open_neighbors(neighbor) != 1
+            ]
+            self.rng.shuffle(dead_end_neighbors)
+            self.rng.shuffle(other_neighbors)
+            for neighbor in dead_end_neighbors + other_neighbors:
+                if self.open_passage(point, neighbor):
+                    break
 
     def ensure_key_corridors(self) -> None:
         """Keep the four corners and centre as open corridors."""
@@ -146,6 +169,6 @@ class PostProcessor:
 
     def process(self) -> None:
         """Run the complete non-perfect post-processing pipeline."""
-        self.remove_dead_ends()
         self.ensure_key_corridors()
+        self.remove_dead_ends()
         self.add_extra_passages()

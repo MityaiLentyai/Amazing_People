@@ -1,6 +1,6 @@
-.PHONY: install run build debug clean lint lint-strict
+.PHONY: install run build debug clean test lint lint-strict
 
-PYTHON ?= python
+PYTHON ?= python3
 
 install:
 	uv sync
@@ -14,13 +14,16 @@ build:
 debug:
 	uv run $(PYTHON) -m pdb a_maze_ing.py config.txt
 
+test:
+	uv run pytest -q
+
 clean:
-	$(PYTHON) -c "import pathlib, shutil; [shutil.rmtree(p) if p.is_dir() else p.unlink() for p in pathlib.Path('.').rglob('__pycache__')]; cache=pathlib.Path('.mypy_cache'); shutil.rmtree(cache, ignore_errors=True)"
+	$(PYTHON) -c "import pathlib, shutil; [shutil.rmtree(p) if p.is_dir() else p.unlink() for p in pathlib.Path('.').rglob('__pycache__') if '.venv' not in p.parts]; [shutil.rmtree(pathlib.Path(d), ignore_errors=True) for d in ('.mypy_cache', '.pytest_cache', '.ruff_cache')]"
 
 lint:
-	uv run flake8 src a_maze_ing.py 
-	uv run mypy a_maze_ing.py src/file_input.py src/file_output.py src/visualizer.py --explicit-package-bases --warn-return-any --warn-unused-ignores --ignore-missing-imports --disallow-untyped-defs --check-untyped-defs
+	uv run flake8 .
+	uv run mypy . --warn-return-any --warn-unused-ignores --ignore-missing-imports --disallow-untyped-defs --check-untyped-defs
 
 lint-strict:
-	uv run flake8 src a_maze_ing.py 
-	uv run mypy a_maze_ing.py src/file_input.py src/file_output.py src/visualizer.py --explicit-package-bases --strict --ignore-missing-imports
+	uv run flake8 .
+	uv run mypy . --strict
