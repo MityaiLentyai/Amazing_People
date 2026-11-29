@@ -1,3 +1,5 @@
+"""Core grid data structures and public ``MazeGenerator`` facade."""
+
 import random
 from collections.abc import Iterable, Iterator
 from dataclasses import dataclass
@@ -7,11 +9,15 @@ from typing import Protocol
 
 @dataclass(frozen=True)
 class Point:
+    """Immutable 2D cell coordinate ``(x, y)``."""
+
     x: int
     y: int
 
 
 class Wall(IntFlag):
+    """Bitmask flags encoding closed cardinal walls for a maze cell."""
+
     NONE = 0
     NORTH = 1
     EAST = 2
@@ -49,6 +55,8 @@ class StepGenerator(Protocol):
 
 
 class Grid:
+    """2D maze wall grid tracking reserved cells and open passages."""
+
     def __init__(
         self,
         width: int,
@@ -57,6 +65,7 @@ class Grid:
         end: Point,
         perfect: bool,
     ):
+        """Initialize a closed grid with ``width`` columns and ``height``."""
         self.width = width
         self.height = height
         self.start = start
@@ -66,16 +75,20 @@ class Grid:
         self.reserved_cells: set[Point] = set()
 
     def is_inside(self, point: Point) -> bool:
+        """Return whether ``point`` lies inside the grid bounds."""
         return 0 <= point.x < self.width and 0 <= point.y < self.height
 
     def is_playable(self, point: Point) -> bool:
+        """Return whether ``point`` is inside bounds and not reserved."""
         return self.is_inside(point) and point not in self.reserved_cells
 
     @property
     def playable_cell_count(self) -> int:
+        """Return the number of non-reserved cells in the grid."""
         return self.width * self.height - len(self.reserved_cells)
 
     def iter_playable_cells(self) -> Iterator[Point]:
+        """Yield every non-reserved cell coordinate in row-major order."""
         for y in range(self.height):
             for x in range(self.width):
                 point = Point(x, y)
@@ -83,6 +96,7 @@ class Grid:
                     yield point
 
     def get_playable_neighbors(self, point: Point) -> list[Point]:
+        """Return orthogonally adjacent playable cells of ``point``."""
         if not self.is_playable(point):
             return []
 
@@ -100,10 +114,12 @@ class Grid:
         point1: Point,
         point2: Point,
     ) -> tuple[Wall, Wall] | None:
+        """Return matching wall flags between adjacent cells."""
         direction = (point2.x - point1.x, point2.y - point1.y)
         return WALLS_BY_DIRECTION.get(direction)
 
     def is_open_passage(self, point1: Point, point2: Point) -> bool:
+        """Return whether adjacent playable cells have no shared wall."""
         if not self.is_playable(point1) or not self.is_playable(point2):
             return False
 
@@ -117,6 +133,7 @@ class Grid:
         )
 
     def get_open_playable_neighbors(self, point: Point) -> list[Point]:
+        """Return adjacent playable cells reachable via an open passage."""
         return [
             neighbor
             for neighbor in self.get_playable_neighbors(point)
@@ -124,6 +141,7 @@ class Grid:
         ]
 
     def get_closed_playable_neighbors(self, point: Point) -> list[Point]:
+        """Return adjacent playable cells separated by a closed wall."""
         closed = []
         for neighbor in self.get_playable_neighbors(point):
             walls = self._wall_pair(point, neighbor)
@@ -137,6 +155,7 @@ class Grid:
         return closed
 
     def reserve_cells(self, points: Iterable[Point]) -> None:
+        """Mark ``points`` as permanently closed reserved cells."""
         cells = set(points)
         if any(not self.is_inside(point) for point in cells):
             raise ValueError("Reserved cells must be inside the grid")
@@ -179,6 +198,7 @@ class MazeGenerator:
         seed: int | None = None,
         algorithm: str = "dfs",
     ) -> None:
+        """Validate configuration parameters and initialize generator state."""
         if not isinstance(width, int) or isinstance(width, bool) or width < 1:
             raise ValueError("Width must be a positive integer")
         if not isinstance(
@@ -218,6 +238,7 @@ class MazeGenerator:
 
     @staticmethod
     def _point(value: Point | tuple[int, int], name: str) -> Point:
+        """Validate and coerce an ``(x, y)`` pair or ``Point``."""
         if isinstance(value, Point):
             x, y = value.x, value.y
         else:
@@ -232,9 +253,11 @@ class MazeGenerator:
         return Point(x, y)
 
     def _inside(self, point: Point) -> bool:
+        """Return whether ``point`` lies within the maze boundaries."""
         return 0 <= point.x < self.width and 0 <= point.y < self.height
 
     def _new_grid(self) -> Grid:
+        """Construct a fresh closed grid matching generator settings."""
         return Grid(
             self.width,
             self.height,

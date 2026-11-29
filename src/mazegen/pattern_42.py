@@ -1,3 +1,5 @@
+"""Placement helpers for the reserved '42' glyph pattern."""
+
 from collections import deque
 
 from .maze_generator import Point
@@ -29,6 +31,7 @@ def cells_from_bitmap(
     bitmap: tuple[tuple[int, ...], ...],
     origin: Point,
 ) -> set[Point]:
+    """Convert a 2D binary glyph bitmap at ``origin`` into grid points."""
     cells: set[Point] = set()
     for dy, row in enumerate(bitmap):
         for dx, bit in enumerate(row):
@@ -38,6 +41,7 @@ def cells_from_bitmap(
 
 
 def pattern_42_origin(width: int, height: int) -> Point:
+    """Return the centered top-left origin for the '42' pattern."""
     return Point(
         (width - PATTERN_42_WIDTH) // 2,
         (height - PATTERN_42_HEIGHT) // 2,
@@ -45,6 +49,7 @@ def pattern_42_origin(width: int, height: int) -> Point:
 
 
 def pattern_42_candidate_origins(width: int, height: int) -> list[Point]:
+    """Return all valid '42' pattern origins sorted by center proximity."""
     max_x = width - PATTERN_42_WIDTH
     max_y = height - PATTERN_42_HEIGHT
     if max_x < 0 or max_y < 0:
@@ -66,6 +71,7 @@ def pattern_42_candidate_origins(width: int, height: int) -> list[Point]:
 
 
 def pattern_42_cells(origin: Point) -> set[Point]:
+    """Return all cell coordinates forming the '42' pattern at ``origin``."""
     four = cells_from_bitmap(DIGIT_FOUR, origin)
     two = cells_from_bitmap(
         DIGIT_TWO,
@@ -75,6 +81,7 @@ def pattern_42_cells(origin: Point) -> set[Point]:
 
 
 def non_perfect_key_cells(width: int, height: int) -> set[Point]:
+    """Return corner and center cells kept open in non-perfect mode."""
     return {
         Point(0, 0),
         Point(width - 1, 0),
@@ -89,6 +96,7 @@ def playable_cells_are_connected(
     height: int,
     reserved_cells: set[Point],
 ) -> bool:
+    """Check whether all non-reserved cells form one connected component."""
     playable_count = width * height - len(reserved_cells)
     if playable_count <= 0:
         return False
@@ -125,6 +133,7 @@ def get_42_cells(
     end: Point | None = None,
     perfect: bool = True,
 ) -> set[Point] | None:
+    """Compute reserved '42' cells if valid placement is possible."""
     if width < PATTERN_42_WIDTH or height < PATTERN_42_HEIGHT:
         print(
             f"Maze {width}x{height} is too small for the '42' pattern "

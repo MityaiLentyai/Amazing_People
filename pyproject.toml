@@ -13,6 +13,7 @@ dev = [
     "flake8",
     "mypy",
     "pydantic==2.14.4",
+    "pytest",
 ]
 
 [build-system]
@@ -29,6 +30,12 @@ mlx = { path = "mlx-2.2/ubuntu/mlx-2.2-py3-none-any.whl" }
 [tool.mypy]
 python_version = "3.10"
 strict = true
+explicit_package_bases = true
+exclude = ["^tests/", "^mlx-2\\.2/", "^src/mazegen/"]
+
+[tool.pytest.ini_options]
+pythonpath = ["."]
+testpaths = ["tests"]
 
 [[tool.mypy.overrides]]
 module = ["mlx", "mlx.*"]

@@ -5,6 +5,7 @@ from typing import Literal
 
 from pydantic import (
     BaseModel,
+    ConfigDict,
     Field,
     ValidationError,
     field_validator,
@@ -32,6 +33,8 @@ def format_validation_error(error: ValidationError) -> str:
             message = message.removeprefix("Value error, ")
         elif message == "Field required":
             message = "Missing required value"
+        elif message == "Extra inputs are not permitted":
+            message = "Unknown configuration key"
 
         if location:
             formatted = f"{location}: {message}"
@@ -47,6 +50,8 @@ def format_validation_error(error: ValidationError) -> str:
 class Config(BaseModel):
     """Validated A-Maze-ing configuration."""
 
+    model_config = ConfigDict(extra="forbid")
+
     width: int = Field(ge=1, strict=True, alias="WIDTH")
     height: int = Field(ge=1, strict=True, alias="HEIGHT")
     entry: tuple[int, int] = Field(alias="ENTRY")
@@ -58,6 +63,17 @@ class Config(BaseModel):
         default="dfs",
         alias="ALGORITHM",
     )
+
+    @field_validator("output", mode="before")
+    @classmethod
+    def validate_output(cls, value: object) -> object:
+        """Ensure the output filename is a non-empty string."""
+        if isinstance(value, str):
+            stripped = value.strip()
+            if not stripped:
+                raise ValueError("Output filename cannot be empty")
+            return stripped
+        return value
 
     @field_validator("width", "height", mode="before")
     @classmethod
@@ -136,15 +152,30 @@ def parse_input(config_name: str) -> Config:
     config: dict[str, str] = {}
     try:
         with open(config_name, "r", encoding="utf-8") as file:
-            for line in file:
+            for line_number, line in enumerate(file, start=1):
                 parsed_line = line.split("#", 1)[0].strip()
-                if "=" in parsed_line:
-                    key, value = parsed_line.split("=", 1)
-                    config[key.strip()] = value.strip()
+                if not parsed_line:
+                    continue
+                if "=" not in parsed_line:
+                    raise ConfigError(
+                        f"Invalid syntax on line {line_number}: "
+                        "expected KEY=VALUE"
+                    )
+                key, value = parsed_line.split("=", 1)
+                key = key.strip()
+                if not key:
+                    raise ConfigError(
+                        f"Invalid syntax on line {line_number}: missing key"
+                    )
+                config[key] = value.strip()
         return Config.model_validate(config)
     except FileNotFoundError as error:
         raise ConfigError(
             f"Config file not found: {config_name}"
+        ) from error
+    except IsADirectoryError as error:
+        raise ConfigError(
+            f"Config path is a directory: {config_name}"
         ) from error
     except PermissionError as error:
         raise ConfigError(

@@ -12,3 +12,8 @@ wheels/
 # Pycharm
 
 .idea/
+
+# Tool caches
+.mypy_cache/
+.pytest_cache/
+.ruff_cache/

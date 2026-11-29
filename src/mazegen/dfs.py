@@ -1,3 +1,5 @@
+"""Iterative depth-first search (DFS) maze generator."""
+
 import random
 
 from .maze_generator import Grid, Point
@@ -5,12 +7,15 @@ from .post_processing import PostProcessor, can_open_without_large_area
 
 
 class DFSGenerator:
+    """Carve maze passages using an iterative randomized DFS backtracker."""
+
     def __init__(
         self,
         grid: Grid,
         seed: int | None = None,
         generation_steps: list[tuple[Point, Point]] | None = None,
     ):
+        """Initialize the DFS generator with target grid, seed, and trace."""
         self.grid = grid
         self.rng = random.Random(seed)
         self.visited: set[Point] = set()
@@ -18,6 +23,7 @@ class DFSGenerator:
         self.generation_steps = generation_steps
 
     def open_passage(self, point1: Point, point2: Point) -> None:
+        """Open a passage between adjacent cells and record the step."""
         was_open = self.grid.is_open_passage(point1, point2)
         if self.grid.open_passage(point1, point2) and not was_open:
             if self.generation_steps is not None:
@@ -41,6 +47,7 @@ class DFSGenerator:
         return False
 
     def get_unvisited_neighbors(self, point: Point) -> list[Point]:
+        """Return unvisited playable neighbors of ``point``."""
         return [
             neighbor
             for neighbor in self.grid.get_playable_neighbors(point)

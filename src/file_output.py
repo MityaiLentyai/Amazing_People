@@ -1,3 +1,5 @@
+"""Hexadecimal maze and shortest-path output serialization."""
+
 from collections.abc import Iterable
 
 from mazegen import Grid

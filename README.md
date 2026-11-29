@@ -171,11 +171,6 @@ entry point or visualizer. With only the `.whl` file and no application
 sources, you can use the library in Python, but you cannot run
 `a_maze_ing.py`, use `config.txt`, or open the MiniLibX visualizer.
 
-The wheel contains the reusable `mazegen` library, but not the application
-entry point or visualizer. With only the `.whl` file and no application
-sources, you can use the library in Python, but you cannot run
-`a_maze_ing.py`, use `config.txt`, or open the MiniLibX visualizer.
-
 ## Configuration file
 
 The repository includes `config.txt`. Use one `KEY=VALUE` pair per line.
@@ -267,7 +262,8 @@ shortest path when path display is enabled.
 | Key | Action |
 | --- | --- |
 | `1` or `D` | Select DFS and regenerate. |
-| `2` or `A` | Select randomized Prim and regenerate. |
+| `2` | Select randomized Prim and regenerate. |
+| `A` | Toggle between DFS and randomized Prim and regenerate. |
 | `R` | Generate and save another maze. |
 | `P` | Show or hide the shortest path. |
 | `C` | Cycle wall colours. |

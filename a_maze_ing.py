@@ -1,3 +1,5 @@
+"""CLI entry point for generating, saving, and displaying a maze."""
+
 import sys
 
 from mazegen import MazeGenerator
