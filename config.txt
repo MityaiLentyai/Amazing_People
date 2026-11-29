@@ -3,7 +3,7 @@ HEIGHT=80 # HEIGHT Maze height
 ENTRY=0,0 # ENTRY Entry coordinates (x,y)
 EXIT=19,8 # EXIT Exit coordinates (x,y)
 OUTPUT_FILE=maze.txt # OUTPUT_FILE Output filename
-PERFECT=False # PERFECT Is the maze perfect?
+PERFECT=True # PERFECT Is the maze perfect?
 ALGORITHM=dfs # ALGORITHM Maze generation algorithm (dfs, prim)
 SEED=1 # SEED Random seed for reproducibility
 
